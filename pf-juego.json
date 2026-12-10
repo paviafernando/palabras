@@ -9,7 +9,8 @@
   "tags": [
     "🔤 480 palabras",
     "📒 Figuritas",
-    "👑 Modo princesa"
+    "👑 Modo princesa",
+    "🌐 Español / English"
   ],
   "url": "https://palabras-theta.vercel.app",
   "players": {
@@ -19,5 +20,13 @@
   "tv": "/?hub={code}",
   "pad": "/?c={code}&hub={code}",
   "solo": "/",
-  "offline": "/"
+  "offline": "/",
+  "name_en": "Secret word",
+  "desc_en": "Guess the word before the balloons fly away. In English or Spanish, taking turns, with stickers!",
+  "tags_en": [
+    "🔤 480 words",
+    "📒 Stickers",
+    "👑 Princess mode",
+    "🌐 Español / English"
+  ]
 }

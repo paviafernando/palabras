@@ -340,6 +340,10 @@ body.princess #pStatus.turn{color:#fff}
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="words.js"></script>
+<script src="words-en.js"></script>
+<script>window.PFL_CFG = { bottom: 10, right: 10 };</script>
+<script src="pf-lang-dict.js"></script>
+<script src="pf-lang.js"></script>
 <script>
 'use strict';
 /* ================= BASE ================= */
@@ -457,6 +461,18 @@ function say(t, rate = 1) {
     voice ||= speechSynthesis.getVoices().find(v => /es[-_](AR|419|US|MX)/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^es/i.test(v.lang));
     if (voice) u.voice = voice;
     u.lang = voice?.lang || 'es-AR'; u.rate = rate;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+// Dice algo en inglés (palabras y letras cuando la palabra secreta está en inglés).
+function sayEn(t, rate = 1) {
+  if (!S.prefs.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
+    const v = vs.find(x => /^en[-_](US|GB)/i.test(x.lang) && /google|natural|samantha/i.test(x.name)) || vs.find(x => /^en[-_](US|GB)/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang));
+    if (v) u.voice = v;
+    u.lang = v?.lang || 'en-US'; u.rate = rate; u.__pfl = 1;
     speechSynthesis.speak(u);
   } catch {}
 }
@@ -663,6 +679,8 @@ function gotSecret(raw) {
 }
 function beginWord(word) {
   const d = DIFFS[G.diff];
+  // En inglés la compu elige la misma palabra pero en inglés (y al final se ven las dos).
+  if (!word.custom && PFL.main() === 'en' && window.PS_WORDS_EN[word.w]) word = { ...word, es: word.w, w: window.PS_WORDS_EN[word.w], n: window.PS_WORDS_EN[word.w].replace(/ /g, '').length, multi: window.PS_WORDS_EN[word.w].includes(' ') };
   Object.assign(G, { word, letters: [...word.w], used: {}, lives: d.lives, maxLives: d.lives, errors: 0, hints: d.freeHints, guessing: false, guessTxt: '', over: false, gifted: new Set(), hintUsed: false });
   G.revealed = G.letters.map(c => c === ' ');
   if (d.gift && !word.custom) {
@@ -730,7 +748,7 @@ function press(l, fromId) {
   if (fromId && G.players[G.turn].id !== fromId) { sendPad(fromId, { t: 'msg', m: 'Esperá tu turno 🙂' }); return; }
   if (G.used[l]) { $(`#kb [data-k="${l}"]`)?.classList.add('shake'); setTimeout(() => $(`#kb [data-k="${l}"]`)?.classList.remove('shake'), 400); toast(`La ${l} ya la probaron`); return; }
   ac();
-  say(LETTER_NAME[l] || l, 1.05);
+  if (G.word?.es) sayEn(l, 1.05); else say(LETTER_NAME[l] || l, 1.05);
   const hits = [];
   G.letters.forEach((c, i) => { if (!G.revealed[i] && norm(c) === l) hits.push(i); });
   const p = G.players[G.turn];
@@ -778,7 +796,7 @@ function useHint(fromId) {
   const l = norm(G.letters[pick(hidden)]);
   G.used[l] = 'ok'; G.hintUsed = true;
   G.letters.forEach((c, i) => { if (norm(c) === l) G.revealed[i] = true; });
-  toast(`💡 La pista es la ${l}`); say('La ' + (LETTER_NAME[l] || l));
+  toast(`💡 La pista es la ${l}`); if (G.word?.es) sayEn('The letter ' + l); else say('La ' + (LETTER_NAME[l] || l));
   renderGame();
   if (G.revealed.every(Boolean)) endWord(true, G.turn);
 }
@@ -830,7 +848,8 @@ function endWord(won, who, bold) {
   });
   save();
   renderGame();
-  if (won) { SFX.win(); confetti(stars * 30 + 30); setTimeout(() => say(G.word.w.toLowerCase()), 400); } else { SFX.lose(); setTimeout(() => say('Era ' + G.word.w.toLowerCase()), 400); }
+  const sayW = G.word.es ? () => sayEn(G.word.w.toLowerCase()) : () => say(G.word.w.toLowerCase());
+  if (won) { SFX.win(); confetti(stars * 30 + 30); setTimeout(sayW, 400); } else { SFX.lose(); setTimeout(() => G.word.es ? sayEn('It was ' + G.word.w.toLowerCase()) : say('Era ' + G.word.w.toLowerCase()), 400); }
   const last = G.round >= G.rounds;
   setTimeout(() => {
     const ups = G.players.filter(p => levelOf(S.profiles[p.id].xp) > before[p.id].lvl);
@@ -838,6 +857,7 @@ function endWord(won, who, bold) {
       <div class="res-e">${won ? esc(G.word.e) : '🎈'}</div>
       <h1>${won ? (bold ? '🎯 ¡Adivinada de una!' : pick(['¡Bien ahí!', '¡Genial!', '¡Muy bien!', '¡Bravo!', '¡Increíble!'])) : '¡Uy! Se volaron los globos'}</h1>
       <h2>${won ? '' : 'Era: '}<span style="color:var(--accent)">${esc(G.word.w)}</span></h2>
+      ${G.word.es ? `<p class="sub" data-pfl-skip>🇬🇧 ${esc(G.word.w)} = 🇦🇷 ${esc(G.word.es)}</p>` : window.PS_WORDS_EN[G.word.w] ? `<p class="sub" data-pfl-skip>🇦🇷 ${esc(G.word.w)} = 🇬🇧 ${esc(window.PS_WORDS_EN[G.word.w])}</p>` : ''}
       ${won ? `<div class="stars">${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}" style="animation-delay:${.2 + i * .25}s">⭐</span>`).join('')}</div>` : ''}
       <div class="gains">${G.players.map(p => `<div class="gain">${esc(p.av)} ${esc(p.name)}<span class="coins">+${p.coinsWord} 🪙</span><small>${levelName(levelOf(S.profiles[p.id].xp))}</small></div>`).join('')}</div>
       ${gains.map(g => `<p class="sub">${g}</p>`).join('')}
@@ -999,7 +1019,8 @@ document.addEventListener('keydown', e => {
 /* ================= RED: TELE ================= */
 const pads = new Map(); // id → {id,name,av,conn,ready}
 let peer = null, code = null;
-function goHub() { for (const p of pads.values()) try { p.conn.send({ t: 'home' }); } catch {} setTimeout(() => location.href = HUB_URL + '/?tv', 250); }
+function goHub() { for (const p of pads.values()) try { p.conn.send({ t: 'home' }); } catch {} setTimeout(() => location.href = PFL.u(HUB_URL + '/?tv'), 250); }
+PFL.on(l => { for (const p of pads.values()) try { p.conn.open && p.conn.send({ t: 'lang', lang: l }); } catch {} });
 function sendPad(id, m) { const p = pads.get(id); try { p?.conn?.open && p.conn.send(m); } catch {} }
 function padState(p) {
   const base = { t: 'state', screen: $('#ov').classList.contains('hidden') ? cur : 'ov' };
@@ -1045,7 +1066,7 @@ function onPad(conn, d) {
     const prev = pads.get(id);
     pads.set(id, { id, name: String(d.name || 'Jugador').slice(0, 12), av: String(d.av || '🙂').slice(0, 4), conn, ready: true });
     newProfile(pads.get(id).name, pads.get(id).av, id); save();
-    conn.send({ t: 'welcome', id, coins: S.profiles[id].coins });
+    conn.send({ t: 'welcome', id, coins: S.profiles[id].coins, lang: PFL.lang });
     if (!prev) { toast(`📱 ${esc(d.av)} ${esc(d.name)} se sumó`); SFX.ok(3); }
     // si hay partida y no estaba, se suma al final
     if (G && !G.players.some(p => p.id === id)) G.players.push({ id, name: pads.get(id).name, av: pads.get(id).av, phone: true, score: 0, coins: 0, words: 0, matchScore: 0, matchCoins: 0 });
@@ -1056,6 +1077,7 @@ function onPad(conn, d) {
   switch (d.t) {
     case 'key': if (/^[A-ZÑ]$/.test(d.l)) press(d.l, p.id); break;
     case 'hint': useHint(p.id); break;
+    case 'lang': PFL.set(d.lang); break;
     case 'guess': submitGuess(d.word, p.id); break;
     case 'secret': if (G?.secret && G.players[G.chooser]?.id === p.id) { if (gotSecret(d.word) === false) sendPad(p.id, { t: 'msg', m: 'Tiene que tener al menos 2 letras' }); } break;
     case 'next': {
@@ -1072,7 +1094,7 @@ function startPad(c) {
   $('#pad').classList.remove('hidden');
   if (HUB) $$('#pad .hubBtn').forEach(b => b.classList.remove('hidden'));
   $('#pad header').appendChild($('#fsBtn'));
-  const goHubPad = () => location.href = HUB_URL + '/?j=' + HUB;
+  const goHubPad = () => location.href = PFL.u(HUB_URL + '/?j=' + HUB);
   let pid = localStorage.getItem('ps-pid'); if (!pid) { pid = Math.random().toString(36).slice(2, 10); localStorage.setItem('ps-pid', pid); }
   const me = { name: QS.get('pn') || localStorage.getItem('ps-name') || '', av: QS.get('pa') || localStorage.getItem('ps-av') || '' };
   let conn = null, st = {}, connected = false, tries = 0, guessOpen = false;
@@ -1128,7 +1150,8 @@ function startPad(c) {
     c.on('open', () => { connected = true; tries = 0; c.send({ t: 'hello', pid, name: me.name, av: me.av }); render(); vib(30); });
     c.on('data', m => {
       if (m.t === 'state') { st = m; st.chooser = st.chooser === true || (st.chooser && st.chooser === me.id) ? 'me' : null; render(); }
-      else if (m.t === 'welcome') { me.id = m.id; }
+      else if (m.t === 'welcome') { me.id = m.id; if (m.lang) PFL.set(m.lang, true); }
+      else if (m.t === 'lang') PFL.set(m.lang, true);
       else if (m.t === 'vib') vib(m.p);
       else if (m.t === 'msg') toast(esc(m.m));
       else if (m.t === 'askSecret') { $('#pSecret').classList.remove('hidden'); $('#pSecretInp').value = ''; $('#pSecretInp').focus(); st.waitingSecret = true; st.chooser = 'me'; render(); vib([80, 40, 80]); }
@@ -1138,6 +1161,7 @@ function startPad(c) {
   }
   const c0 = c;
   const send = m => { try { conn?.open && conn.send(m); } catch {} };
+  PFL.on((l, silent) => { if (!silent) send({ t: 'lang', lang: l }); });
   $('#pKb').addEventListener('click', e => { const k = e.target.closest('[data-pk]'); if (!k) return; vib(15); send({ t: 'key', l: k.dataset.pk }); });
   $('#pHint').onclick = () => send({ t: 'hint' });
   $('#pGuessBtn').onclick = () => { guessOpen = !guessOpen; render(); if (guessOpen) $('#pGuessInp').focus(); };
