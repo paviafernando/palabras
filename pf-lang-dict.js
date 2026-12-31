@@ -1,5 +1,7 @@
 // Palabra secreta — textos en inglés (las palabras del juego están en words-en.js).
 window.PFL_DICT = {
+  '¡Al barro! ¡Se quedó sin globos!': 'Into the mud! No balloons left!',
+  'Jugar ({0})': 'Play ({0})', 'Siguiente palabra': 'Next word', '¡Abrir sobres!': 'Open packs!', '{0} de {1} figuritas · {2} 🪙 · {3} {4}': '{0} of {1} stickers · {2} 🪙 · {3} {4}', '{0} de {1} figuritas': '{0} of {1} stickers',
   'Palabra secreta': 'Secret word',
   'Todos los juegos': 'All games',
   'Álbum': 'Album', 'Opciones': 'Options', 'Nombre': 'Name', 'Menú': 'Menu', 'Pantalla completa': 'Full screen',
